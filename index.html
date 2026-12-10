@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dune Hop</title>
+<meta name="claude:search" content="Dune Hop is a one-button rhythm runner game. A little ivory lantern cube slides automatically across a dusk desert; tap, click or press Space to jump over obsidian spikes, hop across stone blocks and ride turquoise launch pads to the finish. It resembles side-scrolling auto-runner and rhythm platformer games, with an attempt counter, progress bar and best-run record.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, punchy arcade poster, few words.
+   IDEA: a desert dusk travel poster you can play — the game is the picture.
+   PICTURE: layered dunes, a low sun, obsidian shards, an ivory lantern cube with a face.
+   COLOUR and TYPE: wine/terracotta dunes, peach sky, turquoise pads as sharp accent; Rubik 800.
+   LAYOUT: modest title row, the game frame full width beneath, controls hint under it. */
+:root{color-scheme:light dark;--bg:light-dark(#f6e1cf,#1d0c14);--ink:light-dark(#2a0f1c,#fbe9dc);--soft:light-dark(#7a4a52,#c79aa0);--frame:light-dark(#3a1424,#0e050a);--teal:#2ec4b6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,40px) max(4vw,12px);max-width:1240px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:14px}
+h1{font-weight:800;font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--soft)}
+.stage{position:relative;border-radius:18px;overflow:hidden;background:var(--frame);border:6px solid var(--frame);box-shadow:0 18px 40px -18px #3a142499;aspect-ratio:16/8;min-height:300px;max-height:72vh;width:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:12px;cursor:pointer}
+.hud{position:absolute;left:12px;right:12px;top:10px;display:flex;align-items:center;gap:12px;color:#fff4e0;font-weight:500;font-size:14px;pointer-events:none;text-shadow:0 1px 2px #0006}
+.bar{flex:1;height:10px;border-radius:6px;background:#2a0f1c88;overflow:hidden;border:1px solid #fff4e055}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#fff4e0,var(--teal))}
+.hud span{white-space:nowrap}
+.btn{pointer-events:auto;font:500 14px Rubik,sans-serif;color:#fff4e0;background:#2a0f1c99;border:1px solid #fff4e055;border-radius:10px;min-width:44px;min-height:36px;padding:4px 10px;cursor:pointer}
+.btn:focus-visible,.go:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.over{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:10px;background:#2a0f1c88;color:#fff4e0;padding:20px}
+.over[hidden]{display:none}
+.over h2{font-weight:800;font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0}
+.over p{margin:0;max-width:34ch;justify-self:center}
+.go{justify-self:center;font:800 18px Rubik,sans-serif;color:#2a0f1c;background:#fff4e0;border:0;border-radius:12px;min-height:48px;padding:10px 26px;cursor:pointer;margin-top:6px}
+.help{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px;color:var(--soft);font-size:15px}
+kbd{font:500 13px Rubik,sans-serif;background:var(--ink);color:var(--bg);border-radius:5px;padding:1px 6px}
+@media(max-width:600px){.stage{aspect-ratio:4/3}.hud{font-size:13px;gap:8px}}
+@media(prefers-reduced-motion:reduce){.go{transition:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <header>
+    <h1>Dune Hop</h1>
+    <p>One button. Jump the shards, reach the oasis.</p>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="Dune Hop game"></canvas>
+    <div class="hud">
+      <span id="att">Attempt 1</span>
+      <div class="bar"><i id="prog"></i></div>
+      <span id="pct">0%</span>
+      <span id="best">Best 0%</span>
+      <button class="btn" id="mute" aria-label="Toggle sound">Sound on</button>
+    </div>
+    <div class="over" id="startO">
+      <h2>Dune Hop</h2>
+      <p>Your lantern slides on its own. Jump over spikes, land on stone, and touch turquoise pads to fly.</p>
+      <button class="go" id="startB">Play</button>
+    </div>
+    <div class="over" id="pauseO" hidden>
+      <h2>Paused</h2>
+      <button class="go" id="resumeB">Resume</button>
+    </div>
+    <div class="over" id="winO" hidden>
+      <h2>Oasis reached!</h2>
+      <p id="winT"></p>
+      <button class="go" id="againB">Play again</button>
+    </div>
+  </div>
+  <div class="help">
+    <span><kbd>Space</kbd> <kbd>↑</kbd> click or tap: jump (hold to keep hopping)</span>
+    <span><kbd>P</kbd> or <kbd>Esc</kbd>: pause</span>
+    <span><kbd>R</kbd>: restart</span>
+  </div>
+</main>
+<script>
+{
+const T=40,SPEED=330,G=2700,V0=720,VPAD=1060,PS=34;
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),stage=document.getElementById('stage');
+const $=id=>document.getElementById(id);
+
+/* ---- level ---- */
+const L=[];
+const S=(x,y=0)=>L.push({t:'s',x:x*T,y:y*T,w:T,h:T});
+const B=(x,y,w=1,h=1)=>L.push({t:'b',x:x*T,y:y*T,w:w*T,h:h*T});
+const P=(x,y=0)=>L.push({t:'p',x:x*T,y:y*T,w:T,h:T*.25});
+const SS=(a,b,y=0)=>{for(let i=a;i<=b;i++)S(i,y)};
+S(14);SS(22,23);S(30);B(36,0,1,1);SS(40,41);
+B(48,0,3,1);SS(51,52);B(53,0,3,2);SS(56,57);B(58,0,2,1);
+P(66);B(69,0,1,3);SS(76,77);S(84);B(88,0,3,1);S(89,1);SS(95,97);
+B(103,0,2,1);SS(105,118);B(107,1,3,1);B(112,1,3,1);B(117,0,2,1);
+P(125);SS(127,130);SS(136,137);B(142,0,1,1);B(143,0,1,2);B(144,0,1,3);SS(145,147);
+S(152);SS(156,157);B(162,0,2,1);S(163,1);B(166,0,2,2);SS(164,165);SS(168,170);
+P(176);B(179,0,1,3);S(180,0);SS(186,188);S(194);S(197);SS(200,201);
+L.sort((a,b)=>a.x-b.x);
+const END=210*T;
+
+/* ---- state ---- */
+let W=0,H=0,sc=1,dpr=1,gy=0;
+let p,camX,state='start',attempt=1,best=0,parts=[],held=false,buffer=0,deadT=0,acc=0,last=0,muted=false,t=0;
+try{best=+localStorage.getItem('dunehop-best')||0}catch(e){}
+try{muted=localStorage.getItem('dunehop-mute')==='1'}catch(e){}
+$('best').textContent='Best '+best+'%';
+$('mute').textContent=muted?'Sound off':'Sound on';
+
+function reset(){p={x:0,y:0,vy:0,rot:0,gr:true,padCd:0};camX=-3*T;parts=[];deadT=0;buffer=0}
+reset();
+
+/* ---- audio ---- */
+let ac=null;
+function tone(f,d,type='square',v=.06,slide=0){
+  if(muted)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);
+  o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}catch(e){}
+}
+
+/* ---- sizing ---- */
+function resize(){const r=cv.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);sc=H/(8.5*T);gy=H-1.6*T*sc}
+const ro=new ResizeObserver(resize);ro.observe(cv);resize();
+
+/* ---- input ---- */
+function press(){if(state==='start'){begin();return}if(state!=='play')return;held=true;buffer=.12}
+function release(){held=false}
+function begin(){$('startO').hidden=true;$('winO').hidden=true;state='play';reset();tone(440,.08)}
+function pause(on){if(state==='play'&&on){state='pause';$('pauseO').hidden=false}else if(state==='pause'&&!on){state='play';$('pauseO').hidden=true;last=performance.now()}}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();press()});
+addEventListener('pointerup',release);addEventListener('pointercancel',release);
+addEventListener('keydown',e=>{
+  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();if(!e.repeat)press()}
+  else if(e.code==='KeyP'||e.code==='Escape')pause(state==='play');
+  else if(e.code==='KeyR'&&state!=='start'){attempt++;$('pauseO').hidden=true;begin()}
+});
+addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW')release()});
+$('startB').onclick=e=>{e.stopPropagation();begin()};
+$('againB').onclick=()=>{attempt=1;begin()};
+$('resumeB').onclick=()=>pause(false);
+$('mute').onclick=e=>{muted=!muted;e.currentTarget.textContent=muted?'Sound off':'Sound on';try{localStorage.setItem('dunehop-mute',muted?'1':'0')}catch(_){}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
+
+/* ---- physics ---- */
+const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+function burst(x,y,n,col,sp){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=Math.random()*sp;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.5+Math.random()*.5,c:col,r:2+Math.random()*4})}}
+function die(){if(state!=='play')return;state='dead';deadT=.8;burst(p.x+PS/2,p.y+PS/2,40,'#fff4e0',420);burst(p.x+PS/2,p.y+PS/2,20,'#2ec4b6',300);
+  tone(180,.35,'sawtooth',.08,40);const pc=Math.floor(p.x/END*100);if(pc>best){best=pc;try{localStorage.setItem('dunehop-best',best)}catch(e){}$('best').textContent='Best '+best+'%'}}
+function win(){state='won';best=100;try{localStorage.setItem('dunehop-best',100)}catch(e){}$('best').textContent='Best 100%';
+  $('winT').textContent=attempt===1?'Flawless — first attempt!':'Made it in '+attempt+' attempts.';$('winO').hidden=false;
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.18,'triangle',.08),i*110))}
+
+function step(dt){
+  if(state==='dead'){deadT-=dt;if(deadT<=0){attempt++;state='play';reset()}}
+  if(state==='play'){
+    buffer-=dt;p.padCd-=dt;
+    if(p.gr&&(held||buffer>0)){p.vy=V0;p.gr=false;buffer=0;tone(660,.07,'square',.035,880)}
+    const py=p.y;p.x+=SPEED*dt;p.vy-=G*dt;p.y+=p.vy*dt;p.gr=false;
+    if(p.y<=0){p.y=0;p.vy=0;p.gr=true}
+    const box={x:p.x,y:p.y,w:PS,h:PS};
+    for(const o of L){
+      if(o.x>p.x+T*2)break;if(o.x+o.w<p.x-T)continue;
+      if(o.t==='b'){if(hit(box,o)){const top=o.y+o.h;if(p.vy<=0&&py>=top-10){p.y=top;p.vy=0;p.gr=true;box.y=top}else{die();return}}}
+      else if(o.t==='s'){if(hit({x:p.x+4,y:p.y+3,w:PS-8,h:PS-8},{x:o.x+T*.32,y:o.y,w:T*.36,h:T*.55})){die();return}}
+      else if(o.t==='p'&&p.padCd<=0&&hit(box,o)){p.vy=VPAD;p.gr=false;p.padCd=.2;burst(o.x+T/2,o.y+6,14,'#2ec4b6',220);tone(520,.18,'triangle',.06,1200)}
+    }
+    if(p.gr){const q=Math.PI/2,tgt=Math.round(p.rot/q)*q;p.rot+=(tgt-p.rot)*Math.min(1,dt*25);if(Math.random()<.5)parts.push({x:p.x+2,y:p.y+2,vx:-60-Math.random()*60,vy:40+Math.random()*60,l:.35,c:'#f6c79a',r:2+Math.random()*3})}
+    else p.rot+=dt*Math.PI*1.9;
+    camX+=(p.x-3.2*T-camX)*Math.min(1,dt*12);
+    if(p.x>=END)win();
+  }
+  for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy-=500*dt;q.l-=dt}
+  parts=parts.filter(q=>q.l>0);
+}
+
+/* ---- drawing ---- */
+const X=x=>(x-camX)*sc,Y=y=>gy-y*sc;
+function dune(par,base,amp,len,col){cx.fillStyle=col;cx.beginPath();cx.moveTo(0,H);const off=camX*par;
+  for(let s=0;s<=W+8;s+=8){const wx=(s/sc+off)/(len*T);cx.lineTo(s,Y(0)-(base+Math.sin(wx)*amp+Math.sin(wx*2.3+1)*amp*.4)*T*sc)}cx.lineTo(W,H);cx.fill()}
+function draw(){
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  const sky=cx.createLinearGradient(0,0,0,gy);sky.addColorStop(0,'#5b2140');sky.addColorStop(.45,'#d9677a');sky.addColorStop(1,'#fbc48f');
+  cx.fillStyle=sky;cx.fillRect(0,0,W,H);
+  const sx=W*.72,sy=gy-2.6*T*sc,sr=1.9*T*sc;
+  const glow=cx.createRadialGradient(sx,sy,sr*.6,sx,sy,sr*3);glow.addColorStop(0,'#ffe8b866');glow.addColorStop(1,'#ffe8b800');cx.fillStyle=glow;cx.fillRect(0,0,W,H);
+  cx.save();cx.fillStyle='#ffe3a8';cx.beginPath();cx.arc(sx,sy,sr,0,7);cx.fill();cx.clip();
+  cx.fillStyle='#f4a283';for(let i=0;i<4;i++)cx.fillRect(sx-sr,sy+sr*(.2+i*.2),sr*2,sr*.05*(i+1));cx.restore();
+  dune(.12,2.4,.8,2.2,'#c0566a');dune(.3,1.3,.6,1.5,'#8f3354');dune(.55,.5,.35,1,'#5e1f3b');
+  /* ground */
+  cx.fillStyle='#3a1424';cx.fillRect(0,Y(0),W,H-Y(0));
+  cx.fillStyle='#f6a27a';cx.fillRect(0,Y(0),W,Math.max(2,3*sc));
+  cx.fillStyle='#4a1a2f';const g0=Math.floor(camX/T)-1;for(let i=g0;i<g0+W/(T*sc)+3;i++){if(i%2)cx.fillRect(X(i*T),Y(0)+6*sc,T*sc,T*sc*.5)}
+  /* finish oasis */
+  const fx=X(END);if(fx<W+200){cx.fillStyle='#2ec4b6';cx.fillRect(fx,Y(0)-2*sc,W,6*sc);
+    for(let k=0;k<3;k++){const px=fx+(40+k*70)*sc;cx.strokeStyle='#3a1424';cx.lineWidth=5*sc;cx.beginPath();cx.moveTo(px,Y(0));cx.quadraticCurveTo(px+8*sc,Y(1.5*T),px+4*sc,Y(2.6*T));cx.stroke();
+      cx.fillStyle='#1e7c74';for(let a=0;a<5;a++){cx.save();cx.translate(px+4*sc,Y(2.6*T));cx.rotate(-2.6+a*.55);cx.beginPath();cx.ellipse(18*sc,0,20*sc,5*sc,0,0,7);cx.fill();cx.restore()}}
+    cx.fillStyle='#fff4e0';cx.fillRect(fx-3*sc,Y(3*T),4*sc,3*T*sc);cx.fillStyle='#2ec4b6';cx.beginPath();cx.moveTo(fx+sc,Y(3*T));cx.lineTo(fx+30*sc,Y(2.75*T));cx.lineTo(fx+sc,Y(2.5*T));cx.fill()}
+  /* objects */
+  for(const o of L){const x=X(o.x);if(x>W+10)break;if(x+o.w*sc<-10)continue;
+    if(o.t==='b'){const y=Y(o.y+o.h),w=o.w*sc,h=o.h*sc;cx.fillStyle='#2a0f1c';cx.fillRect(x,y,w,h);
+      cx.fillStyle='#f6a27a';cx.fillRect(x,y,w,3*sc);cx.fillStyle='#ffffff10';cx.fillRect(x+4*sc,y+6*sc,w-8*sc,h-10*sc);
+      cx.strokeStyle='#5e1f3b';cx.lineWidth=2*sc;for(let i=1;i<o.h/T;i++){cx.beginPath();cx.moveTo(x,y+i*T*sc);cx.lineTo(x+w,y+i*T*sc);cx.stroke()}}
+    else if(o.t==='s'){const b=Y(o.y),tp=Y(o.y+T*.92);cx.fillStyle='#1d0a14';cx.beginPath();cx.moveTo(x+3*sc,b);cx.lineTo(x+T*sc/2,tp);cx.lineTo(x+T*sc-3*sc,b);cx.fill();
+      cx.fillStyle='#e9788a';cx.beginPath();cx.moveTo(x+T*sc/2,tp);cx.lineTo(x+T*sc*.62,b);cx.lineTo(x+T*sc*.54,b);cx.fill()}
+    else{const y=Y(o.y),pulse=1+Math.sin(t*8)*.15;cx.fillStyle='#2ec4b655';cx.beginPath();cx.ellipse(x+T*sc/2,y-4*sc,T*sc*.5*pulse,9*sc*pulse,0,0,7);cx.fill();
+      cx.fillStyle='#2ec4b6';cx.beginPath();cx.ellipse(x+T*sc/2,y-2*sc,T*sc*.42,6*sc,0,Math.PI,0);cx.fill()}}
+  /* particles */
+  for(const q of parts){cx.globalAlpha=Math.max(0,q.l*1.6);cx.fillStyle=q.c;cx.fillRect(X(q.x),Y(q.y),q.r*sc,q.r*sc)}cx.globalAlpha=1;
+  /* player */
+  if(state!=='dead'){const s=PS*sc,cxp=X(p.x)+s/2,cyp=Y(p.y)-s/2;cx.save();cx.translate(cxp,cyp);cx.rotate(p.rot);
+    cx.fillStyle='#ffe8b844';cx.beginPath();cx.arc(0,0,s*.95,0,7);cx.fill();
+    cx.fillStyle='#fff4e0';cx.beginPath();cx.roundRect(-s/2,-s/2,s,s,s*.22);cx.fill();
+    cx.fillStyle='#f6c79a';cx.fillRect(-s/2,s*.22,s,s*.06);
+    cx.fillStyle='#2a0f1c';cx.beginPath();cx.roundRect(-s*.3,-s*.2,s*.18,s*.26,s*.05);cx.roundRect(s*.1,-s*.2,s*.18,s*.26,s*.05);cx.fill();
+    cx.fillStyle='#2ec4b6';cx.fillRect(-s*.26,-s*.17,s*.07,s*.07);cx.fillRect(s*.14,-s*.17,s*.07,s*.07);
+    cx.restore()}
+  const pc=Math.min(100,Math.max(0,Math.floor(p.x/END*100)));$('prog').style.width=pc+'%';$('pct').textContent=pc+'%';$('att').textContent='Attempt '+attempt;
+}
+
+function loop(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  if(state!=='pause'){acc+=dt;t+=dt;while(acc>=1/240){step(1/240);acc-=1/240}}
+  draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
